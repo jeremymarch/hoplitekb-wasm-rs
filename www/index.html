@@ -1,211 +1,405 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-<meta charset="UTF-8">
-<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
-<meta http-equiv="Pragma" content="no-cache" />
-<meta http-equiv="Expires" content="0" />
-<meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1, maximum-scale=1" />
-<meta http-equiv="X-UA-Compatible" content="IE=edge,chrome=1" />
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      http-equiv="Cache-Control"
+      content="no-cache, no-store, must-revalidate"
+    />
+    <meta http-equiv="Pragma" content="no-cache" />
+    <meta http-equiv="Expires" content="0" />
+    <meta
+      name="viewport"
+      content="width=device-width, user-scalable=no, initial-scale=1, maximum-scale=1"
+    />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge,chrome=1" />
     <script type="module">
-        import { compare, convert, toggle, translit, strip_diacritics, default as init } from './hoplitekb_wasm_rs.js';
+      import {
+        compare,
+        convert,
+        toggle,
+        translit,
+        strip_diacritics,
+        check_accent,
+        default as init,
+      } from "./hoplitekb_wasm_rs.js";
 
-        async function run() {
-            await init('./hoplitekb_wasm_rs_bg.wasm');
-            // make the function available to the browser
-            window.convert = convert;
-            window.toggle = toggle;
-            window.translit = translit;
-            window.strip_diacritics = strip_diacritics;
-            window.compare = compare;
-        }
-        run(); 
+      async function run() {
+        await init({ module_or_path: "./hoplitekb_wasm_rs_bg.wasm" });
+        // make the function available to the browser
+        window.convert = convert;
+        window.toggle = toggle;
+        window.translit = translit;
+        window.strip_diacritics = strip_diacritics;
+        window.compare = compare;
+        window.check_accent = check_accent;
+      }
+      run();
     </script>
-<script>
-const _MACRON     = 1;
-const _SMOOTH     = 2;
-const _ROUGH      = 4;
-const _ACUTE      = 8;
-const _GRAVE      = 16;
-const _CIRCUMFLEX = 32;
-const _IOTA_SUB   = 64;
-const _DIAERESIS  = 128;
-const _BREVE      = 256;
-const _UNDERDOT   = 512;
-const _CASE_SENSITIVE = 1024; //, not used yet
-const _HK_IGNORE_UNKNOWN_CHARS = 2048;
+    <script>
+      const _MACRON = 1;
+      const _SMOOTH = 2;
+      const _ROUGH = 4;
+      const _ACUTE = 8;
+      const _GRAVE = 16;
+      const _CIRCUMFLEX = 32;
+      const _IOTA_SUB = 64;
+      const _DIAERESIS = 128;
+      const _BREVE = 256;
+      const _UNDERDOT = 512;
+      const _CASE_SENSITIVE = 1024; //, not used yet
+      const _HK_IGNORE_UNKNOWN_CHARS = 2048;
 
-function strToCodePoints(str) {
-    let a = "";
-    for (let i = 0; i < str.length; i++) {
-        a += str.codePointAt(i).toString(16).padStart(4, "0").toUpperCase() + " ";
-    }
-    return a.trim();
-}
+      function strToCodePoints(str) {
+        let a = "";
+        for (let i = 0; i < str.length; i++) {
+          a +=
+            str.codePointAt(i).toString(16).padStart(4, "0").toUpperCase() +
+            " ";
+        }
+        return a.trim();
+      }
 
-function start() {
-    const supported = (() => {
-        try {
-            if (typeof WebAssembly === "object"
-                && typeof WebAssembly.instantiate === "function") {
-                const module = new WebAssembly.Module(Uint8Array.of(0x0, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00));
-                if (module instanceof WebAssembly.Module)
-                    return new WebAssembly.Instance(module) instanceof WebAssembly.Instance;
+      function start() {
+        const supported = (() => {
+          try {
+            if (
+              typeof WebAssembly === "object" &&
+              typeof WebAssembly.instantiate === "function"
+            ) {
+              const module = new WebAssembly.Module(
+                Uint8Array.of(0x0, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00),
+              );
+              if (module instanceof WebAssembly.Module)
+                return (
+                  new WebAssembly.Instance(module) instanceof
+                  WebAssembly.Instance
+                );
             }
-        } catch (e) { }
-        return false;
-    })();
-    if (!supported) {
-        console.log("WebAssembly is not supported");
-    }
+          } catch (e) {}
+          return false;
+        })();
+        if (!supported) {
+          console.log("WebAssembly is not supported");
+        }
 
-	let el = document.querySelectorAll(".gkinput");
-    for (let i = 0; i < el.length; i++) {
-        el[i].addEventListener("keypress", handleKey, false);
-    }
-    document.querySelector("#inp").focus();
+        let el = document.querySelectorAll(".gkinput");
+        for (let i = 0; i < el.length; i++) {
+          el[i].addEventListener("keypress", handleKey, false);
+        }
+        document.querySelector("#inp").focus();
 
-    document.querySelector("#inp").addEventListener("keyup", function() {
-        
-        document.querySelector("#codes").value = strToCodePoints(this.value) ;
+        document.querySelector("#inp").addEventListener("keyup", function () {
+          document.querySelector("#codes").value = strToCodePoints(this.value);
 
-        let stripped = strip_diacritics(this.value);
-        document.querySelector("#codes2").value = stripped;
-        document.querySelector("#codes3").value = strToCodePoints(stripped) ;
+          let stripped = strip_diacritics(this.value);
+          document.querySelector("#codes2").value = stripped;
+          document.querySelector("#codes3").value = strToCodePoints(stripped);
 
-        let convertMode = document.querySelector("input[name=convertMode]:checked").value;
-        let conv = convert(this.value, parseInt(convertMode));
-        document.querySelector("#conv1").value = conv;
-        document.querySelector("#conv2").value = strToCodePoints(conv);
-    });
+          let convertMode = document.querySelector(
+            "input[name=convertMode]:checked",
+          ).value;
+          let conv = convert(this.value, parseInt(convertMode));
+          document.querySelector("#conv1").value = conv;
+          document.querySelector("#conv2").value = strToCodePoints(conv);
+        });
 
-    document.querySelector("#compareButton").addEventListener("click", compareLocal);
-}
+        document
+          .querySelector("#compareButton")
+          .addEventListener("click", compareLocal);
 
-function compareLocal() {
-    let str1 = document.querySelector("#comp1").value;
-    let str2 = document.querySelector("#comp2").value;
-    let res = compare(str1, str2, 0xFFFFFFFF);
-    document.querySelector("#compareResult").innerText = res;
-}
+        document
+          .querySelector("#checkAccentButton")
+          .addEventListener("click", checkAccentLocal);
+      }
 
-function toggle_diacritic(str, pos, diacritic, unicodeMode) {
-    if (pos < 0 || pos > str.length) {
-        return { str: str, pos: str.length };
-    }
-    const max_combining_chars = 10;
-    let replace_len = Math.min(max_combining_chars + 1, pos);
-    let s = str.slice(pos - replace_len, pos);
-    let res = toggle(s, parseInt(diacritic), false, parseInt(unicodeMode));
+      function checkAccentLocal() {
+        let form = document.querySelector("#chkaccent-form").value;
+        let nom = document.querySelector("#chkaccent-nom").value;
+        let decl = document.querySelector("#chkaccent-decl").value;
+        let ncase = document.querySelector("#chkaccent-case").value;
+        let num = document.querySelector("#chkaccent-num").value;
+        //let a = check_accent("γής", "γῆ", "1", "gen", "s");
+        let a = check_accent(form, nom, decl, ncase, num);
+        document.querySelector("#chkaccent-res").value = a;
+        //console.log("check accent: " + a);
+      }
 
-    let new_pos = (pos - replace_len) + res.length;
+      function compareLocal() {
+        let str1 = document.querySelector("#comp1").value;
+        let str2 = document.querySelector("#comp2").value;
+        let res = compare(str1, str2, 0xffffffff);
+        document.querySelector("#compareResult").innerText = res;
+      }
 
-    return { str: str.slice(0, pos - replace_len) + res + str.slice(pos), pos: new_pos };
-}
+      function toggle_diacritic(str, pos, diacritic, unicodeMode) {
+        if (pos < 0 || pos > str.length) {
+          return { str: str, pos: str.length };
+        }
+        const max_combining_chars = 10;
+        let replace_len = Math.min(max_combining_chars + 1, pos);
+        let s = str.slice(pos - replace_len, pos);
+        let res = toggle(s, parseInt(diacritic), false, parseInt(unicodeMode));
 
-//let forceLowercase = true;
-let unicodeMode = 0;
-function handleKey(e) {
-    if (typeof(this.selectionStart) == "number" && typeof(this.selectionEnd) == "number") {
-        let text = this.value;
-        let start = this.selectionStart;
-        let key = e.key;//.toLowerCase(); //force lower case
+        let new_pos = pos - replace_len + res.length;
 
-        if ( !isNaN( parseInt(key) ) ) {
-            unicodeMode = document.querySelector("input[name=unicodeMode]:checked").value;
+        return {
+          str: str.slice(0, pos - replace_len) + res + str.slice(pos),
+          pos: new_pos,
+        };
+      }
+
+      //let forceLowercase = true;
+      let unicodeMode = 0;
+      function handleKey(e) {
+        if (
+          typeof this.selectionStart == "number" &&
+          typeof this.selectionEnd == "number"
+        ) {
+          let text = this.value;
+          let start = this.selectionStart;
+          let key = e.key; //.toLowerCase(); //force lower case
+
+          if (!isNaN(parseInt(key))) {
+            unicodeMode = document.querySelector(
+              "input[name=unicodeMode]:checked",
+            ).value;
             let res = toggle_diacritic(text, start, key, unicodeMode);
             this.value = res.str;
             this.selectionStart = this.selectionEnd = res.pos;
             e.preventDefault();
             return false;
-        }
-        else if (key.length == 1) { //len == 1 to exclude keys like "ENTER", etc.
+          } else if (key.length == 1) {
+            //len == 1 to exclude keys like "ENTER", etc.
             let greek_letter = translit(key); //returns \0 if the character cannot be transliterated
             if (greek_letter !== "\0") {
-                let end = this.selectionEnd;            
-                this.value = text.slice(0, start) + greek_letter + text.slice(end);
-                this.selectionStart = this.selectionEnd = start + 1;
-                e.preventDefault();
-                return false;     
+              let end = this.selectionEnd;
+              this.value =
+                text.slice(0, start) + greek_letter + text.slice(end);
+              this.selectionStart = this.selectionEnd = start + 1;
+              e.preventDefault();
+              return false;
             }
+          }
         }
-    }
-    return true; // true allows most punctuation, etc. pass through
-}
+        return true; // true allows most punctuation, etc. pass through
+      }
+    </script>
+    <style>
+      @font-face {
+        font-family: "WebNewAthenaUnicode";
+        src: url("/newathu5_8.ttf") format("truetype");
+      }
+      body {
+        margin: 0px;
+        padding: 0px;
+        background-color: #bbb;
+        color: black;
+        font-family: helvetica, arial;
+      }
+      #compareResult {
+        color: black;
+      }
+      @media (prefers-color-scheme: dark) {
+        body {
+          background-color: #202124;
+          color: white;
+        }
+        #compareResult {
+          color: white;
+        }
+      }
 
-</script>
-<style>
-@font-face {
-    font-family: 'WebNewAthenaUnicode';
-    src: url('/newathu5_8.ttf') format('truetype');
-}
-body { 
-    margin:0px;padding:0px;background-color:#BBB;color:black;font-family: helvetica,arial;
-}
-#compareResult { color:black; }
-@media (prefers-color-scheme: dark) {
-    body {
-        background-color:#202124;
-        color:white;
-    }
-    #compareResult { color:white; }
-}
+      #container {
+        margin: 10px auto;
+        width: 90%;
+      }
+      .gkinput,
+      .gkinputnontyping {
+        font-family: WebNewAthenaUnicode, NewAthenaUnicode, helvetica, arial;
+      }
+      .gkinputcodes {
+        font-family: helvetica, arial;
+      }
+      .gkinput,
+      .gkinputcodes,
+      .gkinputnontyping {
+        -webkit-box-sizing: border-box; /* Safari/Chrome, other WebKit */
+        -moz-box-sizing: border-box; /* Firefox, other Gecko */
+        box-sizing: border-box; /* Opera/IE 8+ */
+        width: 100%;
+        padding: 0px 0.5em;
+        height: 40px;
+        font-size: 20pt;
+        border-radius: 6px;
+        border: 2px solid #666;
+        margin: 6px 0px;
+      }
 
-#container {
-    margin:10px auto;width:90%;
-}
-.gkinput, .gkinputnontyping {
-    font-family: WebNewAthenaUnicode,NewAthenaUnicode, helvetica,arial;
-}
-.gkinputcodes {   
-    font-family: helvetica,arial;
-}
-.gkinput, .gkinputcodes, .gkinputnontyping {
-    -webkit-box-sizing: border-box; /* Safari/Chrome, other WebKit */
-    -moz-box-sizing: border-box;    /* Firefox, other Gecko */
-    box-sizing: border-box;         /* Opera/IE 8+ */
-    width: 100%;
-    padding: 0px 0.5em;
-    height: 40px;
-    font-size: 20pt;
-    border-radius: 6px;
-    border: 2px solid #666;
-    margin:6px 0px;
-}
-
-.gkinput:focus, .gkinputcodes:focus, .gkinputnontyping:focus{
-    outline:2px solid blue;
-}
-</style>
-</head>
-<body onload="start()">
+      .gkinput:focus,
+      .gkinputcodes:focus,
+      .gkinputnontyping:focus {
+        outline: 2px solid blue;
+      }
+    </style>
+  </head>
+  <body onload="start()">
     <div id="container">
-	<input type="radio" checked name="unicodeMode" value="0">Precomposed
-    <input type="radio" name="unicodeMode" value="2">Precomposed with PUA
-    <input type="radio" name="unicodeMode" value="1">Combining-only
+      <input type="radio" checked name="unicodeMode" value="0" />Precomposed
+      <input type="radio" name="unicodeMode" value="2" />Precomposed with PUA
+      <input type="radio" name="unicodeMode" value="1" />Combining-only |
+      <input type="radio" name="lowerCaseMode" value="1" />Force Lowercase
+      <input type="radio" checked name="lowerCaseMode" value="0" />Allow
+      Uppercase
 
-    | <input type="radio" name="lowerCaseMode" value="1">Force Lowercase
-    <input type="radio" checked name="lowerCaseMode" value="0">Allow Uppercase
+      <input
+        class="gkinput"
+        type="text"
+        id="inp"
+        autocomplete="off"
+        autocorrect="off"
+        autocapitalize="off"
+        spellcheck="false"
+      />
+      <input
+        class="gkinputcodes"
+        type="text"
+        id="codes"
+        autocomplete="off"
+        autocorrect="off"
+        autocapitalize="off"
+        spellcheck="false"
+      />
+      <br /><br />
+      <br />Strip diacritics:
+      <input type="radio" checked name="stripMode" value="1" />strip non-Greek
+      <input type="radio" name="stripMode" value="0" />keep non-Greek
+      <input
+        class="gkinputnontyping"
+        type="text"
+        id="codes2"
+        autocomplete="off"
+        autocorrect="off"
+        autocapitalize="off"
+        spellcheck="false"
+      />
+      <input
+        class="gkinputcodes"
+        type="text"
+        id="codes3"
+        autocomplete="off"
+        autocorrect="off"
+        autocapitalize="off"
+        spellcheck="false"
+      />
+      <br /><br />
+      <br />Convert:
+      <input type="radio" name="convertMode" value="0" />Precomposed
+      <input type="radio" name="convertMode" value="2" />Precomposed with PUA
+      <input
+        type="radio"
+        checked
+        name="convertMode"
+        value="1"
+      />Combining-only<br />
+      <input
+        class="gkinputnontyping"
+        type="text"
+        id="conv1"
+        autocomplete="off"
+        autocorrect="off"
+        autocapitalize="off"
+        spellcheck="false"
+      />
+      <input
+        class="gkinputcodes"
+        type="text"
+        id="conv2"
+        autocomplete="off"
+        autocorrect="off"
+        autocapitalize="off"
+        spellcheck="false"
+      />
 
-	<input class="gkinput" type="text" id="inp" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"/>
-    <input class="gkinputcodes" type="text" id="codes" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"/>
-    <br><br>
-    <br>Strip diacritics: <input type="radio" checked name="stripMode" value="1">strip non-Greek
-    <input type="radio" name="stripMode" value="0">keep non-Greek
-    <input class="gkinputnontyping" type="text" id="codes2" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"/>
-    <input class="gkinputcodes" type="text" id="codes3" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"/>
-    <br><br>
-    <br>Convert:  
-    <input type="radio" name="convertMode" value="0">Precomposed
-    <input type="radio" name="convertMode" value="2">Precomposed with PUA
-    <input type="radio" checked name="convertMode" value="1">Combining-only<br>
-    <input class="gkinputnontyping" type="text" id="conv1" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"/>
-    <input class="gkinputcodes" type="text" id="conv2" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"/>
-
-    <br><br><br>
-    <button id="compareButton">compare</button> <span id="compareResult"></span><br>
-    <input class="gkinput" type="text" id="comp1" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"/><br>
-    <input class="gkinput" type="text" id="comp2" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"/><br>
+      <br /><br /><br />
+      <button id="compareButton">compare</button>
+      <span id="compareResult"></span><br />
+      <input
+        class="gkinput"
+        type="text"
+        id="comp1"
+        autocomplete="off"
+        autocorrect="off"
+        autocapitalize="off"
+        spellcheck="false"
+      /><br />
+      <input
+        class="gkinput"
+        type="text"
+        id="comp2"
+        autocomplete="off"
+        autocorrect="off"
+        autocapitalize="off"
+        spellcheck="false"
+      /><br />
+      Check Accent:<br />
+      <input
+        style="width: 200px"
+        class="gkinput"
+        type="text"
+        id="chkaccent-form"
+        autocomplete="off"
+        autocorrect="off"
+        autocapitalize="off"
+        spellcheck="false"
+      />
+      <input
+        style="width: 200px"
+        class="gkinput"
+        type="text"
+        id="chkaccent-nom"
+        autocomplete="off"
+        autocorrect="off"
+        autocapitalize="off"
+        spellcheck="false"
+      />
+      <input
+        style="width: 50px"
+        type="text"
+        id="chkaccent-decl"
+        autocomplete="off"
+        autocorrect="off"
+        autocapitalize="off"
+        spellcheck="false"
+      />
+      <input
+        style="width: 50px"
+        type="text"
+        id="chkaccent-case"
+        autocomplete="off"
+        autocorrect="off"
+        autocapitalize="off"
+        spellcheck="false"
+      />
+      <input
+        style="width: 50px"
+        type="text"
+        id="chkaccent-num"
+        autocomplete="off"
+        autocorrect="off"
+        autocapitalize="off"
+        spellcheck="false"
+      />
+      <button id="checkAccentButton">Check Accent</button>
+      <input
+        style="width: 400px"
+        type="text"
+        id="chkaccent-res"
+        autocomplete="off"
+        autocorrect="off"
+        autocapitalize="off"
+        spellcheck="false"
+      />
     </div>
-</body>
+  </body>
 </html>

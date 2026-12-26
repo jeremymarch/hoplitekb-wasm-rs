@@ -3,10 +3,15 @@
 
 //#[macro_use]
 extern crate alloc;
+#[cfg(feature = "check_accent")]
+use alloc::format;
 use alloc::string::*;
 
 extern crate polytonic_greek;
 use polytonic_greek::*;
+
+#[cfg(feature = "check_accent")]
+use hc_nouns::{persistent_accent::check_persistent_accent, HcCase, HcNounDeclension, HcNumber};
 
 extern crate wasm_bindgen;
 use wasm_bindgen::prelude::*;
@@ -74,4 +79,37 @@ pub fn compare(a: &str, b: &str, compare_type: u32) -> i32 {
 #[wasm_bindgen]
 pub fn compare_multiple_forms(str1: &str, str2: &str, ignore_duplicates: bool) -> bool {
     hgk_compare_multiple_forms(str1, str2, ignore_duplicates)
+}
+
+#[cfg(feature = "check_accent")]
+#[wasm_bindgen]
+pub fn check_accent(
+    form: &str,
+    nominative: &str,
+    declension: &str,
+    case: &str,
+    number: &str,
+) -> String {
+    let decl = match declension {
+        "1" => HcNounDeclension::First,
+        "2" => HcNounDeclension::Second,
+        _ => HcNounDeclension::Third,
+    };
+
+    let noun_case = match case {
+        "nom" => HcCase::Nominative,
+        "gen" => HcCase::Genitive,
+        "dat" => HcCase::Dative,
+        "acc" => HcCase::Accusative,
+        _ => HcCase::Vocative,
+    };
+
+    let noun_number = match number {
+        "s" => HcNumber::Singular,
+        "d" => HcNumber::Dual,
+        _ => HcNumber::Plural,
+    };
+
+    let res = check_persistent_accent(form, nominative, decl, noun_case, noun_number);
+    format!("{:?}", res)
 }
